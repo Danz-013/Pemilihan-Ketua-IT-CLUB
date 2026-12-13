@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel - Pemilihan Ketua IT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at top, #3f3f46 0%, #18181b 50%, #09090b 100%);
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen p-4 md:p-8">
+
+  <!-- LOGIN ADMIN -->
+  <div id="adminLogin" class="max-w-md mx-auto mt-16 bg-zinc-900/90 backdrop-blur-md p-8 rounded-2xl border border-zinc-700/80 shadow-2xl">
+    <div class="flex flex-col items-center mb-6">
+      <img src="logo.jpg" alt="Logo IT Club" onerror="this.style.display='none'" class="w-20 h-20 object-cover rounded-2xl mb-4 border-2 border-red-700/70 shadow-lg shadow-red-950/60">
+      <span class="text-xs font-bold tracking-widest uppercase px-3 py-1 rounded-full bg-black text-red-400 border border-red-800/60 mb-2">
+        Restricted Area
+      </span>
+      <h1 class="text-2xl font-bold text-white text-center">Admin Panel Ketua IT</h1>
+      <p class="text-zinc-400 text-sm text-center mt-1">Masukkan password khusus panitia/admin.</p>
+    </div>
+
+    <input type="password" id="adminPassInput" placeholder="Password Admin" class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-zinc-700 text-white placeholder-zinc-500 mb-4 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition">
+    <button onclick="loginAdmin()" id="btnAdminLogin" class="w-full bg-gradient-to-r from-red-800 via-red-700 to-red-600 hover:from-red-700 hover:to-red-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-red-950/60 border border-red-500/30 transition cursor-pointer">
+      Masuk Dashboard
+    </button>
+    <p id="adminErr" class="text-red-400 bg-red-950/50 border border-red-800/50 rounded-lg py-2 px-3 text-sm text-center mt-3 hidden">Password Admin salah!</p>
+  </div>
+
+  <!-- DASHBOARD ADMIN -->
+  <div id="adminDashboard" class="hidden max-w-7xl mx-auto space-y-8">
+    <!-- Header Dashboard -->
+    <div class="flex flex-col md:flex-row justify-between items-center bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+      <div class="flex items-center gap-4">
+        <img src="logo.jpg" alt="Logo IT Club" onerror="this.style.display='none'" class="w-14 h-14 object-cover rounded-xl border border-red-700/70">
+        <div>
+          <h1 class="text-2xl font-bold text-white">Dashboard Pemilihan Ketua IT</h1>
+          <p class="text-zinc-400 text-sm flex items-center gap-2 mt-0.5">
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+            Diagram otomatis ter-update setiap 5 detik (Real-Time)
+          </p>
+        </div>
+      </div>
+      <div class="mt-4 md:mt-0 bg-black/70 border border-zinc-700 px-6 py-3 rounded-xl text-center">
+        <p class="text-xs text-zinc-400 uppercase tracking-wider">Suara Masuk</p>
+        <p id="statMasuk" class="text-2xl font-bold text-red-400 mt-0.5">0 / 0</p>
+      </div>
+    </div>
+
+    <!-- DUA DIAGRAM REAL-TIME (BATANG & LINGKARAN) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Diagram Batang -->
+      <div class="lg:col-span-7 bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span>
+            Diagram Batang Perolehan Suara
+          </h2>
+          <span class="text-xs text-zinc-400 bg-black/50 px-3 py-1 rounded-full border border-zinc-800">Auto-Sync</span>
+        </div>
+        <div class="h-80">
+          <canvas id="chartBatang"></canvas>
+        </div>
+      </div>
+
+      <!-- Diagram Lingkaran -->
+      <div class="lg:col-span-5 bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-zinc-200 inline-block"></span>
+            Diagram Lingkaran (Persentase)
+          </h2>
+          <span class="text-xs text-zinc-400 bg-black/50 px-3 py-1 rounded-full border border-zinc-800">Live</span>
+        </div>
+        <div class="h-80 flex items-center justify-center">
+          <canvas id="chartLingkaran"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM INPUT -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Form Tambah Pemilih -->
+      <div class="bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl space-y-4">
+        <h2 class="text-lg font-bold text-white border-b border-zinc-800 pb-3">
+          Tambah Data Pemilih Valid
+        </h2>
+        <input type="text" id="newPemilihNama" placeholder="Nama Pemilih" class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-red-600">
+        <input type="text" id="newPemilihPass" placeholder="Password / Token Pemilih" class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-red-600">
+        <button onclick="simpanPemilih()" id="btnPemilih" class="w-full bg-gradient-to-r from-red-800 to-red-600 hover:from-red-700 hover:to-red-500 text-white font-bold py-2.5 rounded-xl shadow-md shadow-red-950/50 transition cursor-pointer">
+          Simpan Pemilih
+        </button>
+      </div>
+
+      <!-- Form Tambah Calon Ketua -->
+      <div class="bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl space-y-4">
+        <h2 class="text-lg font-bold text-white border-b border-zinc-800 pb-3">
+          Tambah Calon Ketua
+        </h2>
+        <input type="text" id="newKandidatNama" placeholder="Nama Calon Ketua" class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-red-600">
+        <input type="text" id="newKandidatKelas" placeholder="Kelas (Contoh: XI RPL 1)" class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:border-red-600">
+        <button onclick="simpanKandidat()" id="btnKandidat" class="w-full bg-zinc-100 hover:bg-white text-zinc-950 font-bold py-2.5 rounded-xl shadow-md transition cursor-pointer">
+          Simpan Calon Ketua
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    let savedAdminPass = "";
+    let barChartInstance = null;
+    let pieChartInstance = null;
+
+    // 8 warna kontras bernuansa Crimson, Silver & Aksen Modern
+    const warnaKandidat = [
+      "#dc2626", // Merah Crimson
+      "#e4e4e7", // Putih Silver
+      "#f59e0b", // Emas Amber
+      "#06b6d4", // Cyan
+      "#10b981", // Hijau Emerald
+      "#8b5cf6", // Ungu Violet
+      "#ec4899", // Pink Rose
+      "#64748b"  // Abu Baja
+    ];
+
+    // Memecah teks panjang menjadi beberapa baris agar tidak miring di sumbu X
+    function formatLabelLurus(label) {
+      const match = label.match(/^(.*?)\s*(\(.*\))$/);
+      const nama = match ? match[1] : label;
+      const kelas = match ? match[2] : "";
+
+      const kata = nama.split(" ");
+      const baris = [];
+      let sementara = "";
+
+      kata.forEach(k => {
+        if ((sementara + " " + k).trim().length > 12 && sementara !== "") {
+          baris.push(sementara.trim());
+          sementara = k;
+        } else {
+          sementara = (sementara + " " + k).trim();
+        }
+      });
+      if (sementara) baris.push(sementara);
+      if (kelas) baris.push(kelas);
+
+      return baris;
+    }
+
+    async function loginAdmin() {
+      const pass = document.getElementById("adminPassInput").value;
+      const btn = document.getElementById("btnAdminLogin");
+      btn.disabled = true; btn.textContent = "Mengecek...";
+
+      const res = await postToSheet({ action: "loginAdmin", password: pass });
+      btn.disabled = false; btn.textContent = "Masuk Dashboard";
+
+      if (res.status === "success") {
+        savedAdminPass = pass;
+        document.getElementById("adminLogin").classList.add("hidden");
+        document.getElementById("adminDashboard").classList.remove("hidden");
+        initCharts();
+        refreshData();
+        setInterval(refreshData, 5000);
+      } else {
+        document.getElementById("adminErr").classList.remove("hidden");
+      }
+    }
+
+    function initCharts() {
+      // 1. Inisialisasi Diagram Batang
+      const ctxBar = document.getElementById("chartBatang").getContext("2d");
+      barChartInstance = new Chart(ctxBar, {
+        type: "bar",
+        data: {
+          labels: [],
+          datasets: [{
+            label: "Jumlah Suara",
+            data: [],
+            backgroundColor: warnaKandidat,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(255, 255, 255, 0.08)" },
+              ticks: { stepSize: 1, color: "#a1a1aa", font: { style: "normal" } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: "#f4f4f5",
+                autoSkip: false,
+                maxRotation: 0,
+                minRotation: 0,
+                font: { size: 11, weight: "600", style: "normal" }
+              }
+            }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+
+      // 2. Inisialisasi Diagram Lingkaran
+      const ctxPie = document.getElementById("chartLingkaran").getContext("2d");
+      pieChartInstance = new Chart(ctxPie, {
+        type: "pie",
+        data: {
+          labels: [],
+          datasets: [{
+            data: [],
+            backgroundColor: warnaKandidat,
+            borderColor: "#18181b",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                color: "#e4e4e7",
+                boxWidth: 12,
+                padding: 12,
+                font: { size: 11, style: "normal" }
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const val = context.parsed;
+                  const persen = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                  return ` ${context.label}: ${val} suara (${persen}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    async function refreshData() {
+      const data = await postToSheet({ action: "getRekap", passAdmin: savedAdminPass });
+      if (data.status !== "success") return;
+
+      document.getElementById("statMasuk").textContent = `${data.sudahMemilih} / ${data.totalPemilih}`;
+
+      // Update Diagram Batang (label dibikin rapi multi-baris agar lurus)
+      barChartInstance.data.labels = data.labels.map(formatLabelLurus);
+      barChartInstance.data.datasets[0].data = data.values;
+      barChartInstance.update();
+
+      // Update Diagram Lingkaran
+      pieChartInstance.data.labels = data.labels;
+      pieChartInstance.data.datasets[0].data = data.values;
+      pieChartInstance.update();
+    }
+
+    async function simpanPemilih() {
+      const nama = document.getElementById("newPemilihNama").value;
+      const pass = document.getElementById("newPemilihPass").value;
+      if (!nama || !pass) return alert("Isi nama dan password pemilih!");
+
+      const btn = document.getElementById("btnPemilih");
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+
+      const res = await postToSheet({ action: "tambahPemilih", passAdmin: savedAdminPass, nama, passPemilih: pass });
+      btn.disabled = false; btn.textContent = "Simpan Pemilih";
+      alert(res.message);
+      document.getElementById("newPemilihNama").value = "";
+      document.getElementById("newPemilihPass").value = "";
+      refreshData();
+    }
+
+    async function simpanKandidat() {
+      const nama = document.getElementById("newKandidatNama").value;
+      const kelas = document.getElementById("newKandidatKelas").value;
+      if (!nama || !kelas) return alert("Nama dan kelas kandidat wajib diisi!");
+
+      const btn = document.getElementById("btnKandidat");
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+
+      const res = await postToSheet({ action: "tambahKandidat", passAdmin: savedAdminPass, nama, kelas });
+      btn.disabled = false; btn.textContent = "Simpan Calon Ketua";
+      alert(res.message);
+      document.getElementById("newKandidatNama").value = "";
+      document.getElementById("newKandidatKelas").value = "";
+      refreshData();
+    }
+  </script>
+</body>
+</html>
