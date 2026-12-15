@@ -7,6 +7,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Library untuk Export Laporan PDF + Visual Diagram -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <style>
     body {
       background: radial-gradient(circle at top, #3f3f46 0%, #18181b 50%, #09090b 100%);
@@ -36,7 +39,7 @@
   <!-- DASHBOARD ADMIN -->
   <div id="adminDashboard" class="hidden max-w-7xl mx-auto space-y-8">
     <!-- Header Dashboard & Kontrol Utama -->
-    <div class="flex flex-col lg:flex-row justify-between items-center gap-4 bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+    <div class="flex flex-col xl:flex-row justify-between items-center gap-4 bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
       <div class="flex items-center gap-4">
         <img src="logo.jpg" alt="Logo IT Club" onerror="this.style.display='none'" class="w-14 h-14 object-cover rounded-xl border border-red-700/70">
         <div>
@@ -66,10 +69,16 @@
           <p id="statMasuk" class="text-xl font-bold text-red-400">0 / 0</p>
         </div>
 
+        <!-- Tombol Download PDF (Dengan Visual Diagram) -->
+        <button onclick="downloadPDF()" class="bg-gradient-to-r from-red-800 to-red-600 hover:from-red-700 hover:to-red-500 text-white font-bold px-4 py-3 rounded-xl shadow-lg shadow-red-950/60 border border-red-400/30 transition flex items-center gap-2 cursor-pointer">
+          <span>📄</span>
+          <span class="text-sm">Download PDF (Diagram)</span>
+        </button>
+
         <!-- Tombol Download Excel -->
-        <button onclick="downloadExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-3 rounded-xl shadow-lg shadow-emerald-950/50 border border-emerald-400/30 transition flex items-center gap-2 cursor-pointer">
-          <span>📥</span>
-          <span class="text-sm">Download Hasil (.xlsx)</span>
+        <button onclick="downloadExcel()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg shadow-emerald-950/50 border border-emerald-400/30 transition flex items-center gap-2 cursor-pointer">
+          <span>📊</span>
+          <span class="text-sm">Excel</span>
         </button>
       </div>
     </div>
@@ -351,7 +360,6 @@
         : "0.0";
       document.getElementById("infoPartisipasi").textContent = `Partisipasi Pemilih: ${persenPartisipasi}%`;
 
-      // Update Diagram
       barChartInstance.data.labels = data.labels.map(formatLabelLurus);
       barChartInstance.data.datasets[0].data = data.values;
       barChartInstance.update();
@@ -360,7 +368,6 @@
       pieChartInstance.data.datasets[0].data = data.values;
       pieChartInstance.update();
 
-      // Update Tabel Rincian
       const tbody = document.getElementById("tabelRekapBody");
       tbody.innerHTML = "";
       data.detailKandidat.forEach((k, idx) => {
@@ -376,6 +383,132 @@
       });
     }
 
+    // Helper menggambar chart dengan proporsi asli di dalam kotak gelap PDF
+    function tambahChartKePDF(doc, chartInstance, judul, boxX, boxY, boxW, boxH) {
+      doc.setFillColor(24, 24, 27); // Warna background zinc-900
+      doc.roundedRect(boxX, boxY, boxW, boxH, 3, 3, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.text(judul, boxX + 4, boxY + 7);
+
+      const canvas = chartInstance.canvas;
+      const imgData = chartInstance.toBase64Image("image/png", 1.0);
+      const maxW = boxW - 8;
+      const maxH = boxH - 13;
+      const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+
+      const drawW = canvas.width * ratio;
+      const drawH = canvas.height * ratio;
+      const drawX = boxX + (boxW - drawW) / 2;
+      const drawY = boxY + 10 + (maxH - drawH) / 2;
+
+      doc.addImage(imgData, "PNG", drawX, drawY, drawW, drawH);
+    }
+
+    function downloadPDF() {
+      if (!latestRekapData || !barChartInstance || !pieChartInstance) {
+        return alert("Data dan diagram belum siap, tunggu sebentar.");
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF("p", "mm", "a4");
+
+      const waktuUnduh = new Date().toLocaleString("id-ID");
+      const belumMemilih = Math.max(0, latestRekapData.totalPemilih - latestRekapData.sudahMemilih);
+      const persenPartisipasi = latestRekapData.totalPemilih > 0
+        ? ((latestRekapData.sudahMemilih / latestRekapData.totalPemilih) * 100).toFixed(1) + "%"
+        : "0.0%";
+
+      // 1. Header Laporan
+      doc.setFillColor(24, 24, 27);
+      doc.rect(0, 0, 210, 32, "F");
+      doc.setFillColor(185, 28, 28); // Garis aksen merah crimson
+      doc.rect(0, 32, 210, 2, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(15);
+      doc.setFont("helvetica", "bold");
+      doc.text("LAPORAN HASIL PEMILIHAN KETUA IT CLUB", 14, 15);
+
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(212, 212, 216);
+      doc.text(`Waktu Unduh: ${waktuUnduh}   |   Status Sesi: ${latestRekapData.webStatus}`, 14, 23);
+
+      // 2. Kartu Ringkasan Statistik (4 Kolom)
+      const stats = [
+        { label: "Total Pemilih", val: `${latestRekapData.totalPemilih}` },
+        { label: "Suara Masuk", val: `${latestRekapData.sudahMemilih}` },
+        { label: "Belum Memilih", val: `${belumMemilih}` },
+        { label: "Partisipasi", val: persenPartisipasi }
+      ];
+
+      stats.forEach((s, i) => {
+        const x = 14 + i * 46.5;
+        doc.setFillColor(244, 244, 245);
+        doc.setDrawColor(212, 212, 216);
+        doc.roundedRect(x, 40, 43.5, 18, 2, 2, "FD");
+
+        doc.setTextColor(113, 113, 122);
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.text(s.label, x + 4, 46.5);
+
+        doc.setTextColor(24, 24, 27);
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "bold");
+        doc.text(s.val, x + 4, 54);
+      });
+
+      // 3. Visual Diagram Batang & Lingkaran (Berdampingan)
+      tambahChartKePDF(doc, barChartInstance, "Diagram Batang Perolehan Suara", 14, 64, 106, 76);
+      tambahChartKePDF(doc, pieChartInstance, "Diagram Lingkaran (%)", 124, 64, 72, 76);
+
+      // 4. Tabel Rincian Perolehan Suara
+      doc.setTextColor(24, 24, 27);
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "bold");
+      doc.text("Rincian Perolehan Suara & Persentase", 14, 150);
+
+      const tableRows = latestRekapData.detailKandidat.map((k, idx) => [
+        idx + 1,
+        k.nama,
+        k.kelas,
+        `${k.suara} suara`,
+        `${k.persen}%`
+      ]);
+
+      doc.autoTable({
+        startY: 154,
+        head: [["No", "Nama Calon Ketua", "Kelas", "Jumlah Suara", "Persentase"]],
+        body: tableRows,
+        theme: "grid",
+        headStyles: {
+          fillColor: [153, 27, 27], // Merah Crimson
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 9
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [24, 24, 27]
+        },
+        alternateRowStyles: {
+          fillColor: [250, 250, 250]
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 12 },
+          3: { halign: "center", fontStyle: "bold" },
+          4: { halign: "right", fontStyle: "bold" }
+        }
+      });
+
+      const tanggalFile = new Date().toISOString().slice(0, 10);
+      doc.save(`Laporan_Hasil_Pemilihan_Ketua_IT_${tanggalFile}.pdf`);
+    }
+
     function downloadExcel() {
       if (!latestRekapData) return alert("Data belum siap, tunggu sebentar.");
 
@@ -385,7 +518,6 @@
         ? ((latestRekapData.sudahMemilih / latestRekapData.totalPemilih) * 100).toFixed(1) + "%"
         : "0.0%";
 
-      // Susun baris laporan Excel
       const rows = [
         ["LAPORAN HASIL PEMILIHAN KETUA IT CLUB"],
         ["Waktu Unduh Laporan", waktuUnduh],
