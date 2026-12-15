@@ -6,6 +6,7 @@
   <title>Admin Panel - Pemilihan Ketua IT</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     body {
       background: radial-gradient(circle at top, #3f3f46 0%, #18181b 50%, #09090b 100%);
@@ -34,21 +35,42 @@
 
   <!-- DASHBOARD ADMIN -->
   <div id="adminDashboard" class="hidden max-w-7xl mx-auto space-y-8">
-    <!-- Header Dashboard -->
-    <div class="flex flex-col md:flex-row justify-between items-center bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+    <!-- Header Dashboard & Kontrol Utama -->
+    <div class="flex flex-col lg:flex-row justify-between items-center gap-4 bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
       <div class="flex items-center gap-4">
         <img src="logo.jpg" alt="Logo IT Club" onerror="this.style.display='none'" class="w-14 h-14 object-cover rounded-xl border border-red-700/70">
         <div>
           <h1 class="text-2xl font-bold text-white">Dashboard Pemilihan Ketua IT</h1>
           <p class="text-zinc-400 text-sm flex items-center gap-2 mt-0.5">
             <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-            Diagram otomatis ter-update setiap 5 detik (Real-Time)
+            Update otomatis setiap 5 detik (Real-Time)
           </p>
         </div>
       </div>
-      <div class="mt-4 md:mt-0 bg-black/70 border border-zinc-700 px-6 py-3 rounded-xl text-center">
-        <p class="text-xs text-zinc-400 uppercase tracking-wider">Suara Masuk</p>
-        <p id="statMasuk" class="text-2xl font-bold text-red-400 mt-0.5">0 / 0</p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <!-- Status Web & Tombol Buka/Tutup -->
+        <div class="bg-black/70 border border-zinc-700 px-4 py-2.5 rounded-xl flex items-center gap-3">
+          <div>
+            <p class="text-[11px] text-zinc-400 uppercase tracking-wider">Status Web</p>
+            <p id="badgeStatusWeb" class="text-sm font-bold text-emerald-400">DIBUKA</p>
+          </div>
+          <button onclick="toggleStatusWeb()" id="btnToggleWeb" class="bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer">
+            Tutup Pemilihan
+          </button>
+        </div>
+
+        <!-- Statistik Suara Masuk -->
+        <div class="bg-black/70 border border-zinc-700 px-5 py-2.5 rounded-xl text-center">
+          <p class="text-[11px] text-zinc-400 uppercase tracking-wider">Suara Masuk</p>
+          <p id="statMasuk" class="text-xl font-bold text-red-400">0 / 0</p>
+        </div>
+
+        <!-- Tombol Download Excel -->
+        <button onclick="downloadExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-3 rounded-xl shadow-lg shadow-emerald-950/50 border border-emerald-400/30 transition flex items-center gap-2 cursor-pointer">
+          <span>📥</span>
+          <span class="text-sm">Download Hasil (.xlsx)</span>
+        </button>
       </div>
     </div>
 
@@ -80,6 +102,32 @@
         <div class="h-80 flex items-center justify-center">
           <canvas id="chartLingkaran"></canvas>
         </div>
+      </div>
+    </div>
+
+    <!-- TABEL RINCIAN PEROLEHAN SUARA & PERSENTASE -->
+    <div class="bg-zinc-900/90 backdrop-blur-md p-6 rounded-2xl border border-zinc-700/80 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <h2 class="text-lg font-bold text-white">Rincian Perolehan Suara & Persentase</h2>
+        <span id="infoPartisipasi" class="text-xs text-zinc-400">Partisipasi Pemilih: 0%</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-zinc-700 text-zinc-400 text-xs uppercase">
+              <th class="py-3 px-4">No</th>
+              <th class="py-3 px-4">Nama Calon Ketua</th>
+              <th class="py-3 px-4">Kelas</th>
+              <th class="py-3 px-4 text-center">Jumlah Suara</th>
+              <th class="py-3 px-4 text-right">Persentase</th>
+            </tr>
+          </thead>
+          <tbody id="tabelRekapBody" class="divide-y divide-zinc-800 text-sm">
+            <tr>
+              <td colspan="5" class="py-4 text-center text-zinc-500">Memuat data...</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -116,20 +164,14 @@
     let savedAdminPass = "";
     let barChartInstance = null;
     let pieChartInstance = null;
+    let currentWebStatus = "BUKA";
+    let latestRekapData = null;
 
-    // 8 warna kontras bernuansa Crimson, Silver & Aksen Modern
     const warnaKandidat = [
-      "#dc2626", // Merah Crimson
-      "#e4e4e7", // Putih Silver
-      "#f59e0b", // Emas Amber
-      "#06b6d4", // Cyan
-      "#10b981", // Hijau Emerald
-      "#8b5cf6", // Ungu Violet
-      "#ec4899", // Pink Rose
-      "#64748b"  // Abu Baja
+      "#dc2626", "#e4e4e7", "#f59e0b", "#06b6d4",
+      "#10b981", "#8b5cf6", "#ec4899", "#64748b"
     ];
 
-    // Memecah teks panjang menjadi beberapa baris agar tidak miring di sumbu X
     function formatLabelLurus(label) {
       const match = label.match(/^(.*?)\s*(\(.*\))$/);
       const nama = match ? match[1] : label;
@@ -174,7 +216,6 @@
     }
 
     function initCharts() {
-      // 1. Inisialisasi Diagram Batang
       const ctxBar = document.getElementById("chartBatang").getContext("2d");
       barChartInstance = new Chart(ctxBar, {
         type: "bar",
@@ -207,13 +248,10 @@
               }
             }
           },
-          plugins: {
-            legend: { display: false }
-          }
+          plugins: { legend: { display: false } }
         }
       });
 
-      // 2. Inisialisasi Diagram Lingkaran
       const ctxPie = document.getElementById("chartLingkaran").getContext("2d");
       pieChartInstance = new Chart(ctxPie, {
         type: "pie",
@@ -254,21 +292,133 @@
       });
     }
 
+    function updateTampilanStatusWeb(status) {
+      currentWebStatus = status;
+      const badge = document.getElementById("badgeStatusWeb");
+      const btn = document.getElementById("btnToggleWeb");
+
+      if (status === "TUTUP") {
+        badge.textContent = "DITUTUP";
+        badge.className = "text-sm font-bold text-red-500";
+        btn.textContent = "Buka Pemilihan";
+        btn.className = "bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer";
+      } else {
+        badge.textContent = "DIBUKA";
+        badge.className = "text-sm font-bold text-emerald-400";
+        btn.textContent = "Tutup Pemilihan";
+        btn.className = "bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition cursor-pointer";
+      }
+    }
+
+    async function toggleStatusWeb() {
+      const targetStatus = currentWebStatus === "BUKA" ? "TUTUP" : "BUKA";
+      const pesanKonfirmasi = targetStatus === "TUTUP"
+        ? "Yakin ingin MENUTUP website pemilihan? Pemilih tidak akan bisa login atau memilih lagi."
+        : "Yakin ingin MEMBUKA kembali website pemilihan?";
+
+      if (!confirm(pesanKonfirmasi)) return;
+
+      const btn = document.getElementById("btnToggleWeb");
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+
+      const res = await postToSheet({
+        action: "setStatusWeb",
+        passAdmin: savedAdminPass,
+        statusWeb: targetStatus
+      });
+
+      btn.disabled = false;
+      if (res.status === "success") {
+        updateTampilanStatusWeb(res.webStatus);
+        alert(res.message);
+      } else {
+        alert(res.message || "Gagal mengubah status.");
+      }
+    }
+
     async function refreshData() {
       const data = await postToSheet({ action: "getRekap", passAdmin: savedAdminPass });
       if (data.status !== "success") return;
 
+      latestRekapData = data;
+      updateTampilanStatusWeb(data.webStatus);
+
       document.getElementById("statMasuk").textContent = `${data.sudahMemilih} / ${data.totalPemilih}`;
 
-      // Update Diagram Batang (label dibikin rapi multi-baris agar lurus)
+      const persenPartisipasi = data.totalPemilih > 0
+        ? ((data.sudahMemilih / data.totalPemilih) * 100).toFixed(1)
+        : "0.0";
+      document.getElementById("infoPartisipasi").textContent = `Partisipasi Pemilih: ${persenPartisipasi}%`;
+
+      // Update Diagram
       barChartInstance.data.labels = data.labels.map(formatLabelLurus);
       barChartInstance.data.datasets[0].data = data.values;
       barChartInstance.update();
 
-      // Update Diagram Lingkaran
       pieChartInstance.data.labels = data.labels;
       pieChartInstance.data.datasets[0].data = data.values;
       pieChartInstance.update();
+
+      // Update Tabel Rincian
+      const tbody = document.getElementById("tabelRekapBody");
+      tbody.innerHTML = "";
+      data.detailKandidat.forEach((k, idx) => {
+        tbody.innerHTML += `
+          <tr class="hover:bg-zinc-800/50 transition">
+            <td class="py-3 px-4 text-zinc-400">${idx + 1}</td>
+            <td class="py-3 px-4 font-semibold text-white">${k.nama}</td>
+            <td class="py-3 px-4 text-zinc-300">${k.kelas}</td>
+            <td class="py-3 px-4 text-center font-bold text-red-400">${k.suara} suara</td>
+            <td class="py-3 px-4 text-right font-bold text-emerald-400">${k.persen}%</td>
+          </tr>
+        `;
+      });
+    }
+
+    function downloadExcel() {
+      if (!latestRekapData) return alert("Data belum siap, tunggu sebentar.");
+
+      const waktuUnduh = new Date().toLocaleString("id-ID");
+      const belumMemilih = Math.max(0, latestRekapData.totalPemilih - latestRekapData.sudahMemilih);
+      const persenPartisipasi = latestRekapData.totalPemilih > 0
+        ? ((latestRekapData.sudahMemilih / latestRekapData.totalPemilih) * 100).toFixed(1) + "%"
+        : "0.0%";
+
+      // Susun baris laporan Excel
+      const rows = [
+        ["LAPORAN HASIL PEMILIHAN KETUA IT CLUB"],
+        ["Waktu Unduh Laporan", waktuUnduh],
+        ["Status Pemilihan", latestRekapData.webStatus],
+        [],
+        ["RINGKASAN PARTISIPASI"],
+        ["Total Pemilih Terdaftar", latestRekapData.totalPemilih],
+        ["Total Suara Masuk", latestRekapData.sudahMemilih],
+        ["Belum Memilih (Golput)", belumMemilih],
+        ["Tingkat Partisipasi", persenPartisipasi],
+        [],
+        ["REKAP PEROLEHAN SUARA KANDIDAT"],
+        ["No", "Nama Calon Ketua", "Kelas", "Jumlah Suara", "Persentase (%)"]
+      ];
+
+      latestRekapData.detailKandidat.forEach((k, idx) => {
+        rows.push([idx + 1, k.nama, k.kelas, k.suara, `${k.persen}%`]);
+      });
+
+      const worksheet = XLSX.utils.aoa_to_sheet(rows);
+      worksheet["!cols"] = [
+        { wch: 6 },
+        { wch: 30 },
+        { wch: 15 },
+        { wch: 16 },
+        { wch: 18 }
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Hasil Pemilihan IT");
+
+      const tanggalFile = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Hasil_Pemilihan_Ketua_IT_${tanggalFile}.xlsx`);
     }
 
     async function simpanPemilih() {
